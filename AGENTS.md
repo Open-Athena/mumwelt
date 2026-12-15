@@ -42,7 +42,9 @@ URL. The capability is the `mum` CLI; shell out to it.
    **A facet is a subject, not a source: route it to `github,discord` even when its subject is
    code** — the *story* of code work lives in threads, and routing a facet to `code` instead
    cost one arm an entire subsystem's narrative. Use `wandb` for run numbers, `narrative` to
-   orient, and `logbooks` for what an experiment tried and found (the issue body is the
+   orient. Every unfiltered `mum search` also returns a separate **logbooks lane** (the
+   research record, at most 3 hits per task, never competing with the main hits); read
+   it, and use `--source logbooks` for what an experiment tried and found (the issue body is the
    current conclusion; notebook entries are dated and later ones supersede earlier ones;
    write `logbooks#49`, never a bare number). Then run a **separate 3–5 search `--source code` lane** alongside (never instead),
    including `--kind branch-symbol` to see in-flight work: branch names carry the committer and

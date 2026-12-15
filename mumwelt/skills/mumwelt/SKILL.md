@@ -106,11 +106,27 @@ answered a different question than the one asked.
 
 ### Experiments: the logbooks lane
 
-`--source logbooks` is the research record from `marin-community/marin-logbooks`: one task
-per experiment or investigation, written up as it ran. Reach for it when a facet asks what
-an experiment tried, what it measured, why an approach was rejected, or how to reproduce a
-result. **Pair it with a `github,discord` facet on the same subject** — the logbook holds
-the method and the evidence, the threads hold the argument about what to do next.
+The logbooks are the research record from `marin-community/marin-logbooks`: one task per
+experiment or investigation, written up as it ran.
+
+**Every unfiltered `mum search` already gives you a logbooks lane, free.** After the main
+hits, output carries `--- logbooks · research record (10) ---` (JSON key `logbooks`). Like
+code, logbooks **do not compete with the main hits**: the main list is exactly what it was
+before logbooks existed. They are kept apart because they would otherwise win — each
+notebook entry is its own hit, and unseparated, one task's notebook took 7 of the top 8
+slots on a subject it covers and pushed every GitHub and Discord thread off the list.
+
+The lane is a **survey, capped at 3 hits per task**: it tells you *which* tasks studied
+the subject. Read it on every search; cite from it when relevant; let it come back
+irrelevant when it is. `--logbook-k N` widens it, `--no-logbooks` drops it.
+`mum search-multi` and `mum context` have no lanes: unfiltered, they search the main
+sources only.
+
+**To read a task in depth, give it its own facet with `--source logbooks`** (uncapped) —
+when a facet asks what an experiment tried, what it measured, why an approach was
+rejected, or how to reproduce a result. **Pair it with a `github,discord` facet on the
+same subject**: the logbook holds the method and the evidence, the threads hold the
+argument about what to do next.
 
 A task has four kinds of chunk, and they are not equally current:
 

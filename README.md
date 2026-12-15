@@ -70,7 +70,8 @@ mum skills [list|print|install [dest]]
 
 Sources: `github`, `discord`, `wandb`, `narrative`, `logbooks` — the research record from
 `marin-community/marin-logbooks`: task issues, index entries and dated notebook entries, each
-entry its own hit — and `code` — the marin repo's Python
+entry its own hit, returned in a lane of its own (`--logbook-k`, `--no-logbooks`) so it never
+displaces the main results — and `code` — the marin repo's Python
 symbols (`--source code`), one chunk per function/class/method plus one per module, covering
 `main` and every branch touched in the last 30 days (`--kind branch-symbol`, tagged with the
 branch and its last committer). Identifier search splits camelCase in both directions, so
