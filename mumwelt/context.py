@@ -6,6 +6,8 @@ itself — no extra calls to marinmirror:
 
   - discord  → the ±N-message window in the same channel, by timestamp
   - github   → the issue/PR plus its comment thread
+  - logbooks → a task issue plus its comments; or one notebook entry in full, with the
+               entries either side of it
   - else     → the chunk itself (narrative section, W&B run — use ``mum run`` for full config)
 """
 from __future__ import annotations
@@ -67,6 +69,36 @@ def _find(con, target: str):
         (f"{target}:p%",)).fetchone()
 
 
+LOGBOOK_NEIGHBOURS = 1      # notebook entries shown on each side of the focal one
+
+
+def _logbook_context(con, focal) -> list:
+    """Rows that give a logbooks hit its context, in document order.
+
+    An issue or comment expands to the whole thread. A notebook entry (or a section of a
+    supporting document) expands to every part of that entry plus its neighbours in the
+    same file. Neighbours are found by row position: the index stores a file's rows in
+    document order, and dates would not do, since an undated section carries its
+    branch's commit date and would sort after every dated entry.
+    """
+    if focal["kind"] in ("issue", "comment"):
+        issue = base_ref(focal["parent"] or focal["ref"])
+        return con.execute(
+            "SELECT * FROM chunks WHERE source='logbooks' AND kind IN ('issue','comment') "
+            "AND (ref=? OR ref LIKE ? OR parent=?) ORDER BY id",
+            (issue, f"{issue}:p%", issue)).fetchall()
+    if focal["kind"] not in ("entry", "doc"):
+        return []
+    path = focal["ref"].split("#")[0]
+    rows = con.execute(
+        "SELECT * FROM chunks WHERE source='logbooks' AND kind=? AND substr(ref,1,?)=? "
+        "ORDER BY id", (focal["kind"], len(path) + 1, path + "#")).fetchall()
+    urls = list(dict.fromkeys(r["url"] for r in rows))
+    at = urls.index(focal["url"])
+    keep = set(urls[max(0, at - LOGBOOK_NEIGHBOURS):at + LOGBOOK_NEIGHBOURS + 1])
+    return [r for r in rows if r["url"] in keep]
+
+
 def show(target: str, window: int = WINDOW) -> dict | None:
     """Return ``{focal, context: [chunk, …], kind}`` or None if the target isn't found."""
     if not config.CORPUS.exists():
@@ -100,6 +132,11 @@ def show(target: str, window: int = WINDOW) -> dict | None:
                 "AND (ref=? OR ref LIKE ? OR parent=?) ORDER BY date",
                 (issue, f"{issue}:p%", issue)):
                 ctx[r["id"]] = r
+        elif src == "logbooks":
+            for r in _logbook_context(con, focal):
+                ctx[r["id"]] = r
+            rows = sorted(ctx.values(), key=lambda r: r["id"])
+            return {"focal": _row(focal), "kind": src, "context": [_row(r) for r in rows]}
 
         # date, then part — parts of one body share a date and must stay in order
         has_parts = _has_parts(con)

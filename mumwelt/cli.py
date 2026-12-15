@@ -310,11 +310,17 @@ def cmd_show(a):
         return
     foc = res["focal"]["url"]
     print(f"# {res['kind']} context around {foc}\n")
+    last = None
     for c in res["context"]:
         mark = "▶" if c["url"] == foc else " "
         when = (c["date"] or "")[:16].replace("T", " ")
         who = c.get("author") or ""
         body = (c["text"] or "").strip().replace("\n", " ")
+        # A notebook entry has no author; its heading is what tells entries apart, so
+        # print it once, above the entry's parts.
+        if res["kind"] == "logbooks" and not who and c["url"] != last:
+            print(f"{mark} ## {c.get('title') or ''}\n{mark}    {c['url']}")
+        last = c["url"]
         print(f"{mark} [{when}] {who}: {body[:300]}")
 
 
@@ -343,18 +349,33 @@ def cmd_context(a):
         foc = res["focal"]
         # base_ref so parts of one split body collapse to a single thread block
         key = (foc["source"], context.base_ref(foc.get("parent") or foc.get("ref")))
+        logbook = foc["source"] == "logbooks"
+        if logbook and foc["kind"] not in ("issue", "comment"):
+            # Every entry of a notebook shares one parent, the task issue. Keyed on
+            # that, the first entry shown would shut out all the others.
+            key = (foc["source"], foc["url"])
         if key in shown:
             return []
         shown.add(key)
         lines = [f"=== {foc.get('title') or foc['source']}  ({foc['url']}) ==="]
         refs = []
         ctx_chunks = res["context"][-a.tail:] if getattr(a, "tail", 0) else res["context"]
+        last = foc["url"]
         for c in ctx_chunks:
             t = (c.get("text") or "").strip()
             if not t:
                 continue
+            if logbook and c["url"] != last and not c.get("author"):
+                # a neighbouring notebook entry: say which, so it can be cited by itself
+                lines.append(f"--- {c.get('title') or ''}  ({c['url']}) ---")
+            last = c["url"]
             lines.append(f"[{(c.get('date') or '')[:10]} {c.get('author') or ''}] {t}")
-            refs += _re.findall(r"#(\d{3,6})\b", t)
+            if logbook:
+                # In a logbook a bare #49 is a logbooks issue; marin's are written marin#11120.
+                for repo, n in _re.findall(r"(marin)?#(\d{1,6})\b", t):
+                    refs.append(n if repo else f"logbooks#{n}")
+            else:
+                refs += _re.findall(r"#(\d{3,6})\b", t)
         block = "\n".join(lines)[: a.per_thread_chars]
         blocks.append(block)
         stats["chars"] += len(block)
