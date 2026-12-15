@@ -244,7 +244,7 @@ def cmd_search(a):
 
     # The code lanes run alongside every unfiltered search rather than competing with it.
     # An explicit --source already says what the caller wants, so don't second-guess it.
-    code = branches = []
+    code = branches = logbooks = []
     lanes = src is None and not a.no_code
     if lanes and not a.fts_only and _flag_missing_encoders(corpus.code_sources()):
         # Can't encode code: say so loudly and drop the lanes, rather than returning
@@ -253,12 +253,30 @@ def cmd_search(a):
     if lanes:
         code = corpus.search_code(a.query, k=a.code_k, branches=False, **kw)
         branches = corpus.search_code(a.query, k=a.branch_k, branches=True, **kw)
+    # The logbooks lane needs only the prose encoder, so it survives a missing code one.
+    lb_lane = src is None and not a.no_logbooks
+    if lb_lane:
+        logbooks = corpus.search_logbooks(a.query, k=a.logbook_k, **kw)
 
     if a.json:
-        print(json.dumps({"hits": hits, "code": code, "branches": branches}
-                         if lanes else hits, indent=2))
+        if lanes or lb_lane:
+            out = {"hits": hits}
+            if lb_lane:
+                out["logbooks"] = logbooks
+            if lanes:
+                out.update(code=code, branches=branches)
+            print(json.dumps(out, indent=2))
+        else:
+            print(json.dumps(hits, indent=2))
         return
     _print_hits(hits)
+    if lb_lane:
+        # The research record: what an experiment tried and found. Capped per task, so
+        # this is a survey of which tasks touch the subject, not one task in depth.
+        print(f"--- logbooks · research record ({len(logbooks)}) "
+              f"{'—' if logbooks else '— nothing relevant found'} ---\n")
+        if logbooks:
+            _print_hits(logbooks)
     if lanes:
         # Two lanes, not one: main is how it works, a branch is what someone is trying.
         # Cite accordingly — a branch symbol is not evidence of current behavior.
@@ -282,6 +300,8 @@ def cmd_search_multi(a):
         # search-multi is prose-only now, so it must not pay to load the code model.
         corpus.warm(source=_src,
                     exclude_source=None if _src else corpus.code_sources())
+    # Unfiltered, this fan-out is the main lane only: no code and no logbooks. Give a
+    # logbooks facet its own query with --source logbooks.
     kw = dict(k=a.k, source=_csv(a.source), kind=_csv(a.kind), fts_only=a.fts_only)
     with ThreadPoolExecutor(max_workers=min(8, len(a.queries))) as ex:
         results = list(ex.map(lambda q: corpus.search(q, **kw), a.queries))
@@ -524,6 +544,11 @@ def main(argv=None):
                        help="hits in the code·in-flight-branches lane (default 10)")
         p.add_argument("--no-code", action="store_true",
                        help="skip both code lanes entirely")
+        # Same bargain for the research record: its own lane, at most 3 hits a task.
+        p.add_argument("--logbook-k", type=int, default=10,
+                       help="hits in the logbooks lane (default 10)")
+        p.add_argument("--no-logbooks", action="store_true",
+                       help="skip the logbooks lane")
 
     p = sub.add_parser("search"); p.add_argument("query"); add_search_flags(p)
     p.set_defaults(fn=cmd_search)

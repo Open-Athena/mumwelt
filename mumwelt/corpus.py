@@ -304,6 +304,16 @@ def code_sources() -> list[str]:
     return list(sp.get("sources") or ["code"])
 
 
+# Prose sources that get a lane of their own instead of a share of the main ranking.
+LOGBOOK_SOURCES = ["logbooks"]
+LOGBOOK_PER_TASK = 3
+
+
+def lane_sources() -> list[str]:
+    """Every source an unfiltered ``search`` leaves out, because it has its own lane."""
+    return code_sources() + LOGBOOK_SOURCES
+
+
 def _vec(con, texts, flt, params, limit, source=None, exclude_source=None) -> list[list[int]]:
     """One cosine ranking per vector space — never one matrix over all of them.
 
@@ -395,6 +405,12 @@ def search(query: str, k: int = 10, source=None, kind=None, since=None, until=No
     them lets an agent judge code on its own terms, which is the one thing a cosine
     threshold cannot do.
 
+    **Logbooks are excluded on the same terms**, for a different reason: they share the
+    prose space, so nothing stops them competing — and they win. Each notebook entry is
+    its own hit, and on the first day they were in the corpus an unfiltered search for a
+    subject with a logbook returned 8 logbooks hits in its top 8, 7 from one task, and no
+    GitHub or Discord thread at all. ``search_logbooks`` is their lane.
+
     ``source=["code"]`` (explicit) makes code primary and gets the full ``k`` — that is
     the code lane, and it is unaffected by any of the above. ``with_code=True`` opts a
     caller back into the old fused behavior.
@@ -404,7 +420,7 @@ def search(query: str, k: int = 10, source=None, kind=None, since=None, until=No
     FTS leg always uses the literal ``query`` so exact identifiers (#5596, run names) are
     never diluted. ``None`` → classic behavior (vector leg embeds the query itself).
     """
-    excl = None if (source or with_code) else code_sources()
+    excl = None if source else (LOGBOOK_SOURCES if with_code else lane_sources())
     con = sqlite3.connect(config.CORPUS)
     try:
         flt, params = _filters(source, kind, since, until, exclude_source=excl,
@@ -486,9 +502,35 @@ def search_code(query: str, k: int = 25, branches: bool | None = None, **kw) -> 
     return search(query, k=k, source=code_sources(), **kw)
 
 
+def search_logbooks(query: str, k: int = 10, per_task: int = LOGBOOK_PER_TASK,
+                    **kw) -> list[dict]:
+    """The logbooks lane: the research record, at most ``per_task`` hits from one task.
+
+    The cap is what makes the lane a survey. A task's notebook can hold hundreds of
+    entries on one subject; uncapped, the best-matching task fills the lane and the
+    second task that studied the same thing never shows. Three hits name the task and
+    its best entries; ``--source logbooks`` then reads that task in depth, uncapped.
+    Entries with no task (``parent`` unset) are capped per file instead.
+    """
+    kw.pop("source", None)
+    hits = search(query, k=max(k * 6, 60), source=list(LOGBOOK_SOURCES), **kw)
+    out, per = [], {}
+    for h in hits:
+        task = h.get("parent") or (h.get("ref") or "").split("#")[0]
+        if h["kind"] == "issue":
+            task = (h.get("ref") or "").split(":p")[0]      # an issue is its own task
+        per[task] = per.get(task, 0) + 1
+        if per[task] <= per_task:
+            out.append(h)
+        if len(out) >= k:
+            break
+    return out
+
+
 def search_split(query: str, k: int = 10, code_k: int = 25, branch_k: int = 10,
-                 **kw) -> dict:
-    """All three lanes: ``{"hits": prose, "code": main, "branches": in-flight}``.
+                 logbook_k: int = 10, **kw) -> dict:
+    """All four lanes: ``{"hits": prose, "logbooks": research record, "code": main,
+    "branches": in-flight}``.
 
     Three lanes because there are three questions with three truth statuses — what
     happened (the record), how does it work (main, authoritative), what is in flight
@@ -501,5 +543,6 @@ def search_split(query: str, k: int = 10, code_k: int = 25, branch_k: int = 10,
     free to conclude that none of it is relevant. "Nothing in code" is a real answer.
     """
     return {"hits": search(query, k=k, **kw),
+            "logbooks": search_logbooks(query, k=logbook_k, **kw),
             "code": search_code(query, k=code_k, branches=False, **kw),
             "branches": search_code(query, k=branch_k, branches=True, **kw)}
