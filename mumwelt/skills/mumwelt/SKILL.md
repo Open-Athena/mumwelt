@@ -128,6 +128,30 @@ rejected, or how to reproduce a result. **Pair it with a `github,discord` facet 
 same subject**: the logbook holds the method and the evidence, the threads hold the
 argument about what to do next.
 
+#### Always check the logbooks: one standing subagent
+
+**Run one logbooks subagent on every question, alongside the facet agents.** The free lane
+does not cover you: it appears only on an *unfiltered* search, and most of your facets are
+routed to `--source github,discord`, which returns no lanes at all. A research task that
+answers the question outright would then never be seen.
+
+Give that subagent the question's main subjects and have it:
+
+1. **Scout** — 2–4 searches of `mum search "<subject>" --source logbooks --kind index,issue`.
+   An index entry states a task's question and status in a paragraph, so this is cheap and
+   tells you at once whether any task bears on the question.
+2. **Stop there if nothing matches.** Most questions about infrastructure, people or
+   planning have no logbook. "No research task covers this" is a real answer; report it in
+   a line and spend nothing more.
+3. **Go deep only on a task that matches** — `mum show logbooks#<n>` for the current
+   conclusion, then `--source logbooks --kind entry,doc` for the evidence, following the
+   reading rules below.
+4. Return a short digest: which tasks, what each concluded, as of what date, with URLs.
+
+Do not make the other agents wait on it. Budget it at about 6 searches in all, like the
+code lane, so it cannot starve the facets. (This lane is new: unlike the code lane's
+numbers above, its budget is a judgment, not a measurement.)
+
 A task has four kinds of chunk, and they are not equally current:
 
 | `--kind`  | what it is                                              | use it for                         |
@@ -274,6 +298,9 @@ sub-query**, in parallel. Give each subagent its sub-query and tell it to:
    scan the tail for coverage.
 4. Return a short digest of findings **with URLs**.
 
+Alongside these, run the two standing agents from §1.5: **one for the code lane and one
+for the logbooks lane**. Both run in parallel with the facets and may come back empty.
+
 Collect the digests and **dedupe by URL** across sub-queries (overlap collapses the real
 expansion count well below 20 × #sub-queries). HyDE earns its keep on broad "how/what's
 going" sub-queries; on a pure-identifier sub-query it adds little, but the FTS leg still
@@ -290,6 +317,9 @@ promising URLs. Note: `search-multi` doesn't take `--vec-text`, so this path is
 keyword+vector on the **literal** queries (no HyDE). To get HyDE without subagents, run
 individual `mum search "<sub-query>" --vec-text "<doc1>" --vec-text "<doc2>" --vec-text "<doc3>"`
 calls instead.
+
+`search-multi` has no lanes, so in this mode run the logbooks scout yourself as a second
+call: `mum search-multi "<subject 1>" "<subject 2>" --source logbooks --kind index,issue --json`.
 
 ## 3. Verify
 
