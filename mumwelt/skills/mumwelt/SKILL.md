@@ -45,6 +45,10 @@ weeks, and a single week's snapshot reads as current and misleads):
 mum summaries list                 # see the periods
 mum summaries show <latest>        # and the 1–2 weeks before it for anything ongoing
 ```
+For a question about an **experiment or a research result**, also scout the logbooks index
+— `mum search "<topic>" --source logbooks --kind index` — which gives each task's question
+and current status in a paragraph, and the task's vocabulary with it.
+
 From them, **harvest (a) the recurring subsystem TERMS** (specific optimizers, parallelism
 strategies, perf metrics, cluster names) **and (b) the issue/PR #numbers named** — then
 `mum show` the most relevant of those issues directly.
@@ -87,6 +91,7 @@ about — "Iris cross-cluster federation", "vLLM GrugMoE serving" — and send i
 | facet shape                            | `--source`       | why                                     |
 |----------------------------------------|------------------|-----------------------------------------|
 | *why* / *what happened* — any subject   | `github,discord` | decisions and events live in threads     |
+| *what was tried, what did it find, why was it dropped* — an experiment | `logbooks` | the research record (see below) |
 | *what did the run produce* (numbers)    | `wandb`          | config + final numbers                   |
 | *what happened this week* / orient      | `narrative`      | recency-structured, vocabulary-rich      |
 | *how is X implemented* (only)           | `code` (`-k 30`) | see the carve-out below                  |
@@ -98,6 +103,41 @@ narrative (the federation refactor landing, a datakit OOM root-caused to a gcsfs
 regression, an NFS-lock fix) — because the *story* of that work is in issue threads while
 `--source code` returns source files. The code citations it bought were fine; they just
 answered a different question than the one asked.
+
+### Experiments: the logbooks lane
+
+`--source logbooks` is the research record from `marin-community/marin-logbooks`: one task
+per experiment or investigation, written up as it ran. Reach for it when a facet asks what
+an experiment tried, what it measured, why an approach was rejected, or how to reproduce a
+result. **Pair it with a `github,discord` facet on the same subject** — the logbook holds
+the method and the evidence, the threads hold the argument about what to do next.
+
+A task has four kinds of chunk, and they are not equally current:
+
+| `--kind`  | what it is                                              | use it for                         |
+|-----------|---------------------------------------------------------|------------------------------------|
+| `index`   | the task's one-paragraph entry: question, status, links | orienting; finding the task at all |
+| `issue`   | the task issue; its body is the **current conclusion**  | what is believed now               |
+| `comment` | milestone comments on the issue                         | the main turns, in order           |
+| `entry`   | one dated entry of the task notebook                    | what was run and what happened     |
+| `doc`     | write-ups beside the notebook (evidence, designs)       | tables, ledgers, detail            |
+
+Rules for reading it:
+
+- **Start from the conclusion.** `mum search "<topic>" --source logbooks --kind index,issue`
+  finds the task and what it currently claims. Then search `--kind entry` for the evidence.
+- **Later entries supersede earlier ones.** A notebook is append-only: an entry records
+  what was believed at its timestamp, and a later one may correct it. Before you report a
+  number or a verdict from an entry, check the issue body and the newest entries on the
+  same point. State the entry's date when you cite it.
+- **`mum show <entry url>` returns the whole entry and the one before and after it**, in
+  notebook order. Each entry has its own URL (the notebook plus a heading anchor), so cite
+  the entry, not the notebook.
+- **Numbers are per repository.** A logbook's `#49` is `marin-logbooks#49`, not marin's
+  #49. Write `logbooks#49` and `marin#11120` in your answer, never a bare number, and pass
+  `mum show logbooks#49` to open the task issue (`mum show 49` opens marin's).
+- **Much of it is written by agents, at length.** Treat a logbook claim like any other:
+  the measured result and its stated limits are evidence; a confident summary line is not.
 
 ### The standing code lane
 

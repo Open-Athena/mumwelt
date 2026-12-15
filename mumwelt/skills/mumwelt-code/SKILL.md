@@ -99,7 +99,7 @@ that call:
 > issue/Discord threads. Want me to run **`mumwelt`** on this to get the full, cited picture?
 
 If they say yes, hand off to `mumwelt` with the same question (it'll decompose into facets, fan
-out across `github,discord,wandb,narrative` plus its own code lane, verify, and synthesize).
+out across `github,discord,wandb,narrative,logbooks` plus its own code lane, verify, and synthesize).
 
 ## Provenance
 

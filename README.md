@@ -68,7 +68,9 @@ mum skills [list|print|install [dest]]
 `--total`, default 60, capping the merged set), `--source`, `--kind`, `--since`, `--until`,
 `--fts-only` (skip the model load), `--json`.
 
-Sources: `github`, `discord`, `wandb`, `narrative`, and `code` — the marin repo's Python
+Sources: `github`, `discord`, `wandb`, `narrative`, `logbooks` — the research record from
+`marin-community/marin-logbooks`: task issues, index entries and dated notebook entries, each
+entry its own hit — and `code` — the marin repo's Python
 symbols (`--source code`), one chunk per function/class/method plus one per module, covering
 `main` and every branch touched in the last 30 days (`--kind branch-symbol`, tagged with the
 branch and its last committer). Identifier search splits camelCase in both directions, so
