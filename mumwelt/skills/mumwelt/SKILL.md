@@ -277,7 +277,7 @@ Leave `--source` off when a facet genuinely spans sources, or when you are still
 
 ## 2. Fan out — two modes
 
-**If your host has subagents (e.g. Claude's Task/Agent tool):** spawn **one subagent per
+**If your host has subagents (e.g. Claude Code's Agent tool, Codex/Antigravity subagents):** spawn **one subagent per
 sub-query**, in parallel. Give each subagent its sub-query and tell it to:
 1. **Write 3 short hypothetical-answer paragraphs** (2–3 sentences each) — plausible answers
    to its sub-query, as if excerpted from a Marin issue / Discord thread / weekly summary.

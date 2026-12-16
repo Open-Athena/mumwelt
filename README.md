@@ -61,7 +61,7 @@ mum show <url|ref> [--window N]    expand a hit to context (discord window / git
 mum run <project>/<run>            a W&B run's metadata + final summary numbers
 mum summaries [list|show|links|refresh] [<period|latest>]
 mum publish [file] --title "…"     render Markdown → LaTeX-styled HTML in a secret gist + share link
-mum skills [list|print|install [dest]]
+mum skills [list|print|status|install|uninstall]   manage bundled Agent Skills
 ```
 
 `mum search` / `search-multi` flags: `-k N` (default 50; `search-multi` also takes
@@ -86,7 +86,8 @@ Local cache lives under `~/.cache/marin/` (`corpus-index.db` + `summaries/`).
 
 ## Skills
 
-Three skills, shipped in Claude's `SKILL.md` format and as a portable [`AGENTS.md`](AGENTS.md):
+Three skills, shipped in the open [Agent Skills](https://agentskills.io/specification) `SKILL.md`
+format and as a portable [`AGENTS.md`](AGENTS.md):
 
 - **`mumwelt-code`** — a single "where is X / how is Y implemented" lookup: search the
   embeddings-backed code lane first, and escalate to `mumwelt` only if a clear, citable
@@ -97,9 +98,27 @@ Three skills, shipped in Claude's `SKILL.md` format and as a portable [`AGENTS.m
   secret gist, and hand back an `htmlpreview.github.io` link for easy sharing.
 
 ```bash
-mum skills install            # → ~/.claude/skills/  (Claude Code / claude.ai)
-mum skills print              # dump the markdown for any other agent's prompt
+mum skills install                           # auto-detect installed harnesses (fallback: ~/.agents/skills)
+mum skills install -t claude,codex,antigravity  # target specific harnesses
+mum skills install --project                 # install into ./.agents/skills (or -t claude → ./.claude/skills)
+mum skills install /custom/skills/dir        # install into any custom directory
+mum skills install --link                    # symlink instead of copying (handy for editable installs)
+mum skills status                            # show detected harnesses, paths, and install state
+mum skills uninstall                         # remove mumwelt skills from installed locations
+mum skills print                             # dump the markdown for any other agent's prompt
 ```
+
+Supported targets (`-t` / `--target`): `agents` (`universal`, `standard`), `claude` (`claude-code`),
+`codex`, `antigravity` (`agy`), `gemini` (`gemini-cli`), `cursor`, `opencode`, `copilot`
+(`github-copilot`), `pi`, `amp`, `goose`, `windsurf`, `roo` (`roo-code`). Harnesses that natively
+read `~/.agents/skills` share a single install there; Claude Code (`~/.claude/skills`), Antigravity
+(`~/.gemini/config/skills`, shared across App, CLI, and IDE), Windsurf, and Roo Code use their
+harness-specific directories. External Agent Skills installers such as
+`npx skills add Open-Athena/mumwelt` also discover the bundled skills automatically.
+
+Once installed, invoke a skill explicitly with `/mumwelt` (Claude Code, Antigravity, Cursor,
+GitHub Copilot), `$mumwelt` or `/skills` (Codex), or `/skill:mumwelt` (Pi), or let the agent
+activate it automatically from its description.
 
 The agent (any LLM) reasons and synthesizes; `mum` does retrieval. Search fuses FTS5
 keyword search with cosine over the corpus's vector spaces — prose in 384-d

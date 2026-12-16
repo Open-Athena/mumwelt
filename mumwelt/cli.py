@@ -8,7 +8,7 @@
     mum run <project>/<run>        a W&B run's metadata + final summary numbers
     mum summaries [list|show|refresh|links]   the weekly overview narratives
     mum publish [file] --title "…"            render Markdown → LaTeX-styled HTML in a secret gist + share link
-    mum skills [list|print|install]           the agent skills (Claude + portable)
+    mum skills [list|print|status|install|uninstall]   the Agent Skills (Claude, Codex, Antigravity, …)
 """
 from __future__ import annotations
 
@@ -608,10 +608,48 @@ def main(argv=None):
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_publish)
 
-    p = sub.add_parser("skills")
-    p.add_argument("sub", nargs="?", choices=["list", "print", "install"], default="list")
-    p.add_argument("dest", nargs="?")
-    p.set_defaults(fn=cmd_skills)
+    p = sub.add_parser("skills", help="manage bundled Agent Skills (Claude, Codex, Antigravity, …)")
+    p.set_defaults(fn=cmd_skills, skills_sub="list")
+    sp = p.add_subparsers(dest="skills_sub")
+
+    sp_list = sp.add_parser("list", help="list bundled skills")
+    sp_list.set_defaults(fn=cmd_skills)
+
+    sp_print = sp.add_parser("print", help="print SKILL.md markdown (all or one skill)")
+    sp_print.add_argument("name", nargs="?", help="single skill name to print")
+    sp_print.set_defaults(fn=cmd_skills)
+
+    def add_skill_target_flags(sp_cmd):
+        sp_cmd.add_argument("dest", nargs="?",
+                            help="custom destination directory, or a single target name (e.g. codex)")
+        sp_cmd.add_argument("-t", "--target", action="append", dest="targets", metavar="TARGET",
+                            help="harness target (repeatable or comma-separated; e.g. claude,codex,antigravity,agents)")
+        sp_cmd.add_argument("--project", action="store_true",
+                            help="operate on project-scoped skill directories (.agents/skills, .claude/skills, …)")
+        sp_cmd.add_argument("--dir", dest="project_dir", metavar="DIR",
+                            help="project root for --project (default: current working directory)")
+        sp_cmd.add_argument("--skill", action="append", dest="skills", metavar="NAME",
+                            help="only operate on specific bundled skill(s) (repeatable or comma-separated)")
+        sp_cmd.add_argument("--dry-run", action="store_true",
+                            help="preview destinations without modifying the filesystem")
+
+    sp_install = sp.add_parser("install", help="install skills into detected or specified agent harnesses")
+    add_skill_target_flags(sp_install)
+    sp_install.add_argument("--link", action="store_true",
+                            help="symlink instead of copying (handy for editable checkouts)")
+    sp_install.set_defaults(fn=cmd_skills)
+
+    sp_uninstall = sp.add_parser("uninstall", help="remove mumwelt skills from harnesses")
+    add_skill_target_flags(sp_uninstall)
+    sp_uninstall.set_defaults(fn=cmd_skills)
+
+    sp_status = sp.add_parser("status", help="show supported harnesses, detection, and install state")
+    sp_status.add_argument("--project", action="store_true",
+                           help="inspect project-scoped skill directories instead of global ones")
+    sp_status.add_argument("--dir", dest="project_dir", metavar="DIR",
+                           help="project root for --project (default: current working directory)")
+    sp_status.add_argument("--json", action="store_true")
+    sp_status.set_defaults(fn=cmd_skills)
 
     args = ap.parse_args(argv)
     args.fn(args)

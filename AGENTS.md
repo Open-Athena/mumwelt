@@ -1,8 +1,9 @@
 # Marin context for agents (portable)
 
-This file is the model-agnostic version of the mumwelt skills — paste it (or the output
-of `mum skills print`) into any agent's system prompt or tool docs. Claude users can
-instead run `mum skills install` to drop the native skills into `~/.claude/skills`.
+This file is the portable single-file version of the mumwelt skills — paste it (or the output
+of `mum skills print`) into any agent's system prompt or tool docs. Users of Agent Skills
+harnesses (Claude Code, Codex, Antigravity, Gemini CLI, Cursor, OpenCode, Copilot, Pi, …)
+can instead run `mum skills install` to install the native `SKILL.md` skills automatically.
 
 You have a local, offline-queryable **mirror of all Marin activity** — GitHub
 issues/PRs/comments, Discord, Weights & Biases run metadata + final numbers, and the
