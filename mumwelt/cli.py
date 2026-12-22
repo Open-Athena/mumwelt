@@ -19,7 +19,7 @@ import time
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-from . import client, config, context, corpus, summaries
+from . import client, config, context, corpus, delta, summaries
 
 
 def _csv(v):
@@ -183,8 +183,67 @@ def _print_source_health(sources: dict) -> None:
         print(f"      {name}: {str(s.get('error'))[:80]}{age}", file=sys.stderr)
 
 
+def _fmt_bytes(n: int) -> str:
+    if n < 1024:
+        return f"{n} B"
+    if n < 1048576:
+        return f"{n / 1024:.0f} KB"
+    return f"{n / 1048576:.1f} MB"
+
+
+def _local_meta() -> dict:
+    if not corpus.exists():
+        return {}
+    try:
+        return corpus.meta()
+    except Exception:
+        return {}
+
+
+def _try_incremental_refresh(sm: dict, local_meta: dict) -> dict | None:
+    """Attempt an incremental delta refresh.
+
+    Returns ``{from_rev, to_rev, upserts, deletes, chunks, bytes}`` on success, or ``None``
+    when incremental sync is not applicable or fell back (in which case the caller should
+    do a full download). Raises ``AuthError`` / network ``ClientError`` directly.
+    """
+    di = sm.get("delta")
+    if not isinstance(di, dict) or di.get("format") != delta.DELTA_FORMAT:
+        return None
+    s_gen = di.get("generation")
+    s_rev = di.get("rev")
+    min_rev = di.get("min_rev", 1)
+    endpoint = di.get("endpoint") or "/corpus-delta"
+    if not s_gen or not isinstance(s_rev, int):
+        return None
+
+    l_gen = local_meta.get("generation")
+    try:
+        l_rev = int(local_meta["rev"]) if "rev" in local_meta else None
+    except (TypeError, ValueError):
+        l_rev = None
+
+    if l_gen != s_gen or l_rev is None or l_rev < min_rev or l_rev >= s_rev:
+        return None
+
+    tmp = config.CORPUS.with_suffix(".delta.tmp")
+    try:
+        nbytes = client.download_delta(s_gen, l_rev, tmp, endpoint=endpoint)
+        res = delta.apply_delta(
+            config.CORPUS, tmp, expected_gen=s_gen, expected_from_rev=l_rev
+        )
+        res["bytes"] = nbytes
+        return res
+    except (client.DeltaUnavailable, delta.DeltaError) as e:
+        print(f"corpus:    incremental unavailable ({e}) — downloading full corpus",
+              file=sys.stderr)
+        return None
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def cmd_refresh(a):
-    # 1. corpus (manifest-gated)
+    # 1. corpus (manifest-gated; incremental delta when eligible, full download otherwise)
     try:
         sm = client.manifest()
         _check_embed_spaces(sm)
@@ -195,12 +254,37 @@ def cmd_refresh(a):
                 have = json.loads(config.CORPUS_MANIFEST.read_text())["corpus_index"]["sha256"]
             except Exception:
                 have = None
-        if a.force or not corpus.exists() or want != have:
-            client.download_corpus(expected_sha=want)
-            config.CORPUS_MANIFEST.write_text(json.dumps(sm))
-            print(f"corpus:    updated → {corpus.meta().get('chunks', '?')} chunks")
-        else:
+
+        local_meta = _local_meta()
+        di = sm.get("delta") if isinstance(sm.get("delta"), dict) else None
+        same_rev = (
+            di is not None
+            and di.get("generation") is not None
+            and di.get("rev") is not None
+            and local_meta.get("generation") == di.get("generation")
+            and str(local_meta.get("rev")) == str(di.get("rev"))
+        )
+        if not a.force and corpus.exists() and (same_rev or want == have):
+            if want != have:
+                config.CORPUS_MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+                config.CORPUS_MANIFEST.write_text(json.dumps(sm))
             print("corpus:    already current")
+        else:
+            inc = None if (a.force or not corpus.exists()) else _try_incremental_refresh(sm, local_meta)
+            if inc is not None:
+                config.CORPUS_MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+                config.CORPUS_MANIFEST.write_text(json.dumps(sm))
+                print(
+                    f"corpus:    updated incrementally "
+                    f"(rev {inc['from_rev']}→{inc['to_rev']}: "
+                    f"+{inc['upserts']}/-{inc['deletes']} chunks, {_fmt_bytes(inc['bytes'])}) "
+                    f"→ {inc['chunks']} chunks"
+                )
+            else:
+                client.download_corpus(expected_sha=want)
+                config.CORPUS_MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+                config.CORPUS_MANIFEST.write_text(json.dumps(sm))
+                print(f"corpus:    updated → {corpus.meta().get('chunks', '?')} chunks")
     except client.AuthError as e:
         print(f"corpus:    SKIPPED — {e}", file=sys.stderr)
         _auth_help(e, open_browser=a.open)
