@@ -49,6 +49,10 @@ For a question about an **experiment or a research result**, also scout the logb
 — `mum search "<topic>" --source logbooks --kind index` — which gives each task's question
 and current status in a paragraph, and the task's vocabulary with it.
 
+**Check the blog too:** `mum search "<topic>" --source blog -k 5`. If the team has
+published a post on the subject, it states the conclusion plainly, names the terms, and
+links the issues and runs behind each claim. Harvest those links as you would a summary's.
+
 From them, **harvest (a) the recurring subsystem TERMS** (specific optimizers, parallelism
 strategies, perf metrics, cluster names) **and (b) the issue/PR #numbers named** — then
 `mum show` the most relevant of those issues directly.
@@ -92,6 +96,7 @@ about — "Iris cross-cluster federation", "vLLM GrugMoE serving" — and send i
 |----------------------------------------|------------------|-----------------------------------------|
 | *why* / *what happened* — any subject   | `github,discord` | decisions and events live in threads     |
 | *what was tried, what did it find, why was it dropped* — an experiment | `logbooks` | the research record (see below) |
+| *what did the team publish / conclude in public* | `blog` | the edited account, as of its date (see below) |
 | *what did the run produce* (numbers)    | `wandb`          | config + final numbers                   |
 | *what happened this week* / orient      | `narrative`      | recency-structured, vocabulary-rich      |
 | *how is X implemented* (only)           | `code` (`-k 30`) | see the carve-out below                  |
@@ -103,6 +108,30 @@ narrative (the federation refactor landing, a datakit OOM root-caused to a gcsfs
 regression, an NFS-lock fix) — because the *story* of that work is in issue threads while
 `--source code` returns source files. The code citations it bought were fine; they just
 answered a different question than the one asked.
+
+### The published account: the blog lane
+
+Source `blog` holds the posts tagged Marin on the Open Athena blog
+(`openathena.ai/blog`): launch notes, architecture and data write-ups, results. Each
+`h2`/`h3` section of a post is its own hit with its own anchor URL.
+
+**Every unfiltered `mum search` gives you a blog lane**: `--- blog · published account
+(5) ---` (JSON key `blog`), at most 2 sections per post, never competing with the main
+hits. `--blog-k N` widens it, `--no-blog` drops it. Routed searches return no lanes, so
+run the one `--source blog` search from §1 on every question; it needs no subagent.
+
+How to use a post:
+
+- **It is the stated conclusion, as of its date.** A post is edited and written for
+  outside readers, so it says in a paragraph what a thread takes fifty comments to reach.
+  It is also frozen: check the threads after the post's date before repeating a number
+  or a plan from it. When a later thread disagrees, the thread is current and the post
+  is what was believed then; say both.
+- **Follow its links.** Posts cite the issue, PR, run or dataset behind a claim, kept in
+  the text as `[text](url)`. `mum show` those for the evidence, and cite them for detail.
+- **Cite the section**, not the post: the hit's `url` already carries the anchor.
+  `mum show <url>` returns the section in full with the one before and after it.
+- **No post is not evidence of anything.** 19 posts cover a small part of the work.
 
 ### Experiments: the logbooks lane
 
@@ -120,7 +149,7 @@ The lane is a **survey, capped at 3 hits per task**: it tells you *which* tasks 
 the subject. Read it on every search; cite from it when relevant; let it come back
 irrelevant when it is. `--logbook-k N` widens it, `--no-logbooks` drops it.
 `mum search-multi` and `mum context` have no lanes: unfiltered, they search the main
-sources only.
+sources only (no logbooks, no blog, no code).
 
 **To read a task in depth, give it its own facet with `--source logbooks`** (uncapped) —
 when a facet asks what an experiment tried, what it measured, why an approach was
@@ -319,7 +348,8 @@ individual `mum search "<sub-query>" --vec-text "<doc1>" --vec-text "<doc2>" --v
 calls instead.
 
 `search-multi` has no lanes, so in this mode run the logbooks scout yourself as a second
-call: `mum search-multi "<subject 1>" "<subject 2>" --source logbooks --kind index,issue --json`.
+call: `mum search-multi "<subject 1>" "<subject 2>" --source logbooks --kind index,issue --json`,
+and the blog check as a third: `mum search-multi "<subject 1>" "<subject 2>" --source blog -k 5 --json`.
 
 ## 3. Verify
 
@@ -367,7 +397,9 @@ URLs. Fix them while you still have the corpus open.
 Merge the findings, **dedupe by URL**, and write a structured answer where **every claim
 cites a `url`**. Call out disagreements and gaps explicitly. Prefer **primary sources**
 (the actual PR / message / run) over the weekly-summary narrative, but use the summary's
-links as a map of what else to chase.
+links as a map of what else to chase. A blog post is the primary source for what the team
+said in public and when; for a number or a mechanism, cite the issue or run it links to
+as well.
 
 **Fidelity guards — a confidently-wrong answer is worse than an incomplete one:** label
 numbers as *achieved / target / projected*; when sources disagree (e.g. 9% vs 25% MFU),

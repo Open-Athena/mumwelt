@@ -4,7 +4,8 @@
     mum refresh [--force]          pull the latest corpus (marinmirror) + weekly summaries (mws.oa.dev)
     mum search "<q>" [...]         hybrid keyword+semantic search; cited hits
     mum search-multi "q1" "q2" ... run several queries concurrently, merged+deduped
-    mum show <url|ref>             expand a hit to its context (discord window / github thread)
+    mum show <url|ref>             expand a hit to its context (discord window / github thread /
+                                   logbook entry or blog section with its neighbours)
     mum run <project>/<run>        a W&B run's metadata + final summary numbers
     mum summaries [list|show|refresh|links]   the weekly overview narratives
     mum publish [file] --title "…"            render Markdown → LaTeX-styled HTML in a secret gist + share link
@@ -328,7 +329,7 @@ def cmd_search(a):
 
     # The code lanes run alongside every unfiltered search rather than competing with it.
     # An explicit --source already says what the caller wants, so don't second-guess it.
-    code = branches = logbooks = []
+    code = branches = logbooks = blog = []
     lanes = src is None and not a.no_code
     if lanes and not a.fts_only and _flag_missing_encoders(corpus.code_sources()):
         # Can't encode code: say so loudly and drop the lanes, rather than returning
@@ -341,10 +342,16 @@ def cmd_search(a):
     lb_lane = src is None and not a.no_logbooks
     if lb_lane:
         logbooks = corpus.search_logbooks(a.query, k=a.logbook_k, **kw)
+    # Likewise the blog lane; skipped on a corpus built before the source existed.
+    blog_lane = src is None and not a.no_blog and corpus.has_source("blog")
+    if blog_lane:
+        blog = corpus.search_blog(a.query, k=a.blog_k, **kw)
 
     if a.json:
-        if lanes or lb_lane:
+        if lanes or lb_lane or blog_lane:
             out = {"hits": hits}
+            if blog_lane:
+                out["blog"] = blog
             if lb_lane:
                 out["logbooks"] = logbooks
             if lanes:
@@ -354,6 +361,13 @@ def cmd_search(a):
             print(json.dumps(hits, indent=2))
         return
     _print_hits(hits)
+    if blog_lane:
+        # What the team published on the subject. Capped per post: a survey of which
+        # posts cover it, each a snapshot as of its date.
+        print(f"--- blog · published account ({len(blog)}) "
+              f"{'—' if blog else '— nothing relevant found'} ---\n")
+        if blog:
+            _print_hits(blog)
     if lb_lane:
         # The research record: what an experiment tried and found. Capped per task, so
         # this is a survey of which tasks touch the subject, not one task in depth.
@@ -384,8 +398,8 @@ def cmd_search_multi(a):
         # search-multi is prose-only now, so it must not pay to load the code model.
         corpus.warm(source=_src,
                     exclude_source=None if _src else corpus.code_sources())
-    # Unfiltered, this fan-out is the main lane only: no code and no logbooks. Give a
-    # logbooks facet its own query with --source logbooks.
+    # Unfiltered, this fan-out is the main lane only: no code, no logbooks, no blog. Give
+    # a logbooks or blog facet its own query with --source.
     kw = dict(k=a.k, source=_csv(a.source), kind=_csv(a.kind), fts_only=a.fts_only)
     with ThreadPoolExecutor(max_workers=min(8, len(a.queries))) as ex:
         results = list(ex.map(lambda q: corpus.search(q, **kw), a.queries))
@@ -422,7 +436,9 @@ def cmd_show(a):
         body = (c["text"] or "").strip().replace("\n", " ")
         # A notebook entry has no author; its heading is what tells entries apart, so
         # print it once, above the entry's parts.
-        if res["kind"] == "logbooks" and not who and c["url"] != last:
+        # A blog section has an author (the byline), the same on every row.
+        headed = res["kind"] == "blog" or (res["kind"] == "logbooks" and not who)
+        if headed and c["url"] != last:
             print(f"{mark} ## {c.get('title') or ''}\n{mark}    {c['url']}")
         last = c["url"]
         print(f"{mark} [{when}] {who}: {body[:300]}")
@@ -454,9 +470,11 @@ def cmd_context(a):
         # base_ref so parts of one split body collapse to a single thread block
         key = (foc["source"], context.base_ref(foc.get("parent") or foc.get("ref")))
         logbook = foc["source"] == "logbooks"
-        if logbook and foc["kind"] not in ("issue", "comment"):
-            # Every entry of a notebook shares one parent, the task issue. Keyed on
-            # that, the first entry shown would shut out all the others.
+        blog = foc["source"] == "blog"
+        if blog or (logbook and foc["kind"] not in ("issue", "comment")):
+            # Every entry of a notebook shares one parent, the task issue, and every
+            # section of a post shares its slug. Keyed on that, the first one shown
+            # would shut out all the others.
             key = (foc["source"], foc["url"])
         if key in shown:
             return []
@@ -469,7 +487,7 @@ def cmd_context(a):
             t = (c.get("text") or "").strip()
             if not t:
                 continue
-            if logbook and c["url"] != last and not c.get("author"):
+            if c["url"] != last and (blog or (logbook and not c.get("author"))):
                 # a neighbouring notebook entry: say which, so it can be cited by itself
                 lines.append(f"--- {c.get('title') or ''}  ({c['url']}) ---")
             last = c["url"]
@@ -633,6 +651,11 @@ def main(argv=None):
                        help="hits in the logbooks lane (default 10)")
         p.add_argument("--no-logbooks", action="store_true",
                        help="skip the logbooks lane")
+        # And for the published account: at most 2 sections a post.
+        p.add_argument("--blog-k", type=int, default=5,
+                       help="hits in the blog lane (default 5)")
+        p.add_argument("--no-blog", action="store_true",
+                       help="skip the blog lane")
 
     p = sub.add_parser("search"); p.add_argument("query"); add_search_flags(p)
     p.set_defaults(fn=cmd_search)

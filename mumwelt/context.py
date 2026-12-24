@@ -8,6 +8,7 @@ itself — no extra calls to marinmirror:
   - github   → the issue/PR plus its comment thread
   - logbooks → a task issue plus its comments; or one notebook entry in full, with the
                entries either side of it
+  - blog     → the section of the post in full, with the sections either side of it
   - else     → the chunk itself (narrative section, W&B run — use ``mum run`` for full config)
 """
 from __future__ import annotations
@@ -99,6 +100,20 @@ def _logbook_context(con, focal) -> list:
     return [r for r in rows if r["url"] in keep]
 
 
+def _blog_context(con, focal) -> list:
+    """A blog hit's section in full, plus the section before and after, in post order.
+
+    Every section of a post shares one ``parent`` (the slug) and one date, so position
+    in the index, which is document order, is what finds the neighbours.
+    """
+    rows = con.execute("SELECT * FROM chunks WHERE source='blog' AND parent=? ORDER BY id",
+                       (focal["parent"],)).fetchall()
+    urls = list(dict.fromkeys(r["url"] for r in rows))
+    at = urls.index(focal["url"])
+    keep = set(urls[max(0, at - LOGBOOK_NEIGHBOURS):at + LOGBOOK_NEIGHBOURS + 1])
+    return [r for r in rows if r["url"] in keep]
+
+
 def show(target: str, window: int = WINDOW) -> dict | None:
     """Return ``{focal, context: [chunk, …], kind}`` or None if the target isn't found."""
     if not config.CORPUS.exists():
@@ -132,8 +147,8 @@ def show(target: str, window: int = WINDOW) -> dict | None:
                 "AND (ref=? OR ref LIKE ? OR parent=?) ORDER BY date",
                 (issue, f"{issue}:p%", issue)):
                 ctx[r["id"]] = r
-        elif src == "logbooks":
-            for r in _logbook_context(con, focal):
+        elif src in ("logbooks", "blog"):
+            for r in (_logbook_context if src == "logbooks" else _blog_context)(con, focal):
                 ctx[r["id"]] = r
             rows = sorted(ctx.values(), key=lambda r: r["id"])
             return {"focal": _row(focal), "kind": src, "context": [_row(r) for r in rows]}

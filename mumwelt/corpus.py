@@ -309,9 +309,23 @@ LOGBOOK_SOURCES = ["logbooks"]
 LOGBOOK_PER_TASK = 3
 
 
+# The published account: Marin-tagged posts from the Open Athena blog, a section a hit.
+BLOG_SOURCES = ["blog"]
+BLOG_PER_POST = 2
+
+
 def lane_sources() -> list[str]:
     """Every source an unfiltered ``search`` leaves out, because it has its own lane."""
-    return code_sources() + LOGBOOK_SOURCES
+    return code_sources() + LOGBOOK_SOURCES + BLOG_SOURCES
+
+
+def has_source(name: str) -> bool:
+    """Does the local corpus hold this source at all? An index built before a source
+    existed must not report "nothing relevant" for it."""
+    try:
+        return name in json.loads(meta().get("per_source") or "{}")
+    except ValueError:
+        return False
 
 
 def _vec(con, texts, flt, params, limit, source=None, exclude_source=None) -> list[list[int]]:
@@ -411,6 +425,12 @@ def search(query: str, k: int = 10, source=None, kind=None, since=None, until=No
     subject with a logbook returned 8 logbooks hits in its top 8, 7 from one task, and no
     GitHub or Discord thread at all. ``search_logbooks`` is their lane.
 
+    **Blog posts likewise** (``search_blog``). Measured on 2026-12-24 with the 601 blog
+    chunks added to a 300k-chunk corpus: over 15 subject queries they took 28 of the 150
+    top-10 places, up to 7 in one query, while a query such as "Iris cluster scheduler
+    preemption" returned none of the post written about Iris. A lane fixes both: posts
+    cannot displace the threads, and the post on a subject is always shown.
+
     ``source=["code"]`` (explicit) makes code primary and gets the full ``k`` — that is
     the code lane, and it is unaffected by any of the above. ``with_code=True`` opts a
     caller back into the old fused behavior.
@@ -420,7 +440,8 @@ def search(query: str, k: int = 10, source=None, kind=None, since=None, until=No
     FTS leg always uses the literal ``query`` so exact identifiers (#5596, run names) are
     never diluted. ``None`` → classic behavior (vector leg embeds the query itself).
     """
-    excl = None if source else (LOGBOOK_SOURCES if with_code else lane_sources())
+    excl = None if source else (LOGBOOK_SOURCES + BLOG_SOURCES if with_code
+                                else lane_sources())
     con = sqlite3.connect(config.CORPUS)
     try:
         flt, params = _filters(source, kind, since, until, exclude_source=excl,
@@ -527,10 +548,30 @@ def search_logbooks(query: str, k: int = 10, per_task: int = LOGBOOK_PER_TASK,
     return out
 
 
+def search_blog(query: str, k: int = 5, per_post: int = BLOG_PER_POST, **kw) -> list[dict]:
+    """The blog lane: the published account, at most ``per_post`` sections from one post.
+
+    Capped for the same reason as the logbooks lane. A post is 5 to 30 sections on one
+    subject, so uncapped the best post fills the lane; two sections name the post and
+    where in it to look, and ``--source blog`` or ``mum show`` reads the rest.
+    """
+    kw.pop("source", None)
+    hits = search(query, k=max(k * 6, 30), source=list(BLOG_SOURCES), **kw)
+    out, per = [], {}
+    for h in hits:
+        post = h.get("parent") or (h.get("ref") or "").split("#")[0]
+        per[post] = per.get(post, 0) + 1
+        if per[post] <= per_post:
+            out.append(h)
+        if len(out) >= k:
+            break
+    return out
+
+
 def search_split(query: str, k: int = 10, code_k: int = 25, branch_k: int = 10,
-                 logbook_k: int = 10, **kw) -> dict:
-    """All four lanes: ``{"hits": prose, "logbooks": research record, "code": main,
-    "branches": in-flight}``.
+                 logbook_k: int = 10, blog_k: int = 5, **kw) -> dict:
+    """All five lanes: ``{"hits": prose, "blog": published account, "logbooks": research
+    record, "code": main, "branches": in-flight}``.
 
     Three lanes because there are three questions with three truth statuses — what
     happened (the record), how does it work (main, authoritative), what is in flight
@@ -543,6 +584,7 @@ def search_split(query: str, k: int = 10, code_k: int = 25, branch_k: int = 10,
     free to conclude that none of it is relevant. "Nothing in code" is a real answer.
     """
     return {"hits": search(query, k=k, **kw),
+            "blog": search_blog(query, k=blog_k, **kw),
             "logbooks": search_logbooks(query, k=logbook_k, **kw),
             "code": search_code(query, k=code_k, branches=False, **kw),
             "branches": search_code(query, k=branch_k, branches=True, **kw)}
