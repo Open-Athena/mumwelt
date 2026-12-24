@@ -90,7 +90,7 @@ def cmd_status(a):
                     "run `mum refresh`)")
         print(f"corpus:    {m.get('chunks', '?')} chunks, built {ah:.0f}h ago{note}")
         sp = corpus.spaces(m)
-        print("  vectors:  " + ", ".join(
+        print("└ vectors: " + ", ".join(
             f"{n} {s.get('dim')}d ({s.get('model')})" for n, s in sorted(sp.items())))
     else:
         print("corpus:    not downloaded — run `mum refresh`")
