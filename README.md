@@ -57,7 +57,8 @@ mum status                         freshness of the local corpus + summaries vs 
 mum refresh [--force]              pull the latest corpus (marinmirror) + weekly summaries (mws.oa.dev)
 mum search "<q>" [flags]           hybrid keyword+semantic search; cited hits
 mum search-multi "q1" "q2" …       run several queries concurrently, merged + deduped
-mum show <url|ref> [--window N]    expand a hit to context (discord window / github thread)
+mum show <url|ref> [--window N]    expand a hit to context (discord window / github thread /
+                                   logbook entry or blog section with its neighbours)
 mum run <project>/<run>            a W&B run's metadata + final summary numbers
 mum summaries [list|show|links|refresh] [<period|latest>]
 mum publish [file] --title "…"     render Markdown → LaTeX-styled HTML in a secret gist + share link
@@ -71,7 +72,9 @@ mum skills [list|print|status|install|uninstall]   manage bundled Agent Skills
 Sources: `github`, `discord`, `wandb`, `narrative`, `logbooks` — the research record from
 `marin-community/marin-logbooks`: task issues, index entries and dated notebook entries, each
 entry its own hit, returned in a lane of its own (`--logbook-k`, `--no-logbooks`) so it never
-displaces the main results — and `code` — the marin repo's Python
+displaces the main results — `blog` — posts tagged Marin on the Open Athena blog, one hit
+per section, likewise in a lane of its own (`--blog-k`, `--no-blog`, at most 2 sections per
+post) — and `code` — the marin repo's Python
 symbols (`--source code`), one chunk per function/class/method plus one per module, covering
 `main` and every branch touched in the last 30 days (`--kind branch-symbol`, tagged with the
 branch and its last committer). Identifier search splits camelCase in both directions, so

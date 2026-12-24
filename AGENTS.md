@@ -17,7 +17,7 @@ URL. The capability is the `mum` CLI; shell out to it.
 
 ## Look things up (single-shot)
 - `mum search "<natural language or identifier>"` — fused keyword+semantic hits with URLs.
-  Flags: `--source github,discord,wandb,narrative,logbooks,code`, `--kind …`, `--since YYYY-MM-DD`, `-k N`, `--json`.
+  Flags: `--source github,discord,wandb,narrative,logbooks,blog,code`, `--kind …`, `--since YYYY-MM-DD`, `-k N`, `--json`.
 - **`--source code`** — the marin repo's Python symbols (one chunk per function/class/method,
   one per module), on `main` plus every branch touched in the last 30 days. Use it for *what
   the code does now*; use `github` for *what was decided and why*. A `module` chunk lists a
@@ -50,7 +50,11 @@ URL. The capability is the `mum` CLI; shell out to it.
    stop if no task matches, and go deeper with `--source logbooks` only on one that does —
    that is where to find what an experiment tried and found (the issue body is the
    current conclusion; notebook entries are dated and later ones supersede earlier ones;
-   write `logbooks#49`, never a bare number). Then run a **separate 3–5 search `--source code` lane** alongside (never instead),
+   write `logbooks#49`, never a bare number). An unfiltered search also returns a **blog lane**
+   (Marin-tagged posts from the Open Athena blog, at most 2 sections per post); on a routed
+   question run one `--source blog -k 5` search yourself. A post gives the team's stated
+   conclusion as of its date and links the issues and runs behind it: follow those links,
+   cite the section URL, and check later threads before repeating its numbers. Then run a **separate 3–5 search `--source code` lane** alongside (never instead),
    including `--kind branch-symbol` to see in-flight work: branch names carry the committer and
    often an issue number (`codex/6597-moe-mgpu` → #6597). Cite what it finds when relevant;
    let it come back empty when not. Branch work is always "on branch `x`, <person> is doing Y",
